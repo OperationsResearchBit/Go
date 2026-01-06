@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Simple Go IO</title>
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; background: #2c3e50; color: white; font-family: sans-serif; }
+        canvas { background: #deb887; border: 5px solid #8b4513; cursor: crosshair; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .controls { margin: 20px; text-align: center; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; background: #e67e22; border: none; color: white; border-radius: 5px; }
+        button:hover { background: #d35400; }
+        #status { font-size: 1.2rem; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <div id="status">Black's Turn</div>
+        <button onclick="resetGame()">Reset Board</button>
+    </div>
+    
+    <canvas id="goBoard" width="600" height="600"></canvas>
+
+<script>
+    const canvas = document.getElementById('goBoard');
+    const ctx = canvas.getContext('2d');
+    const statusDiv = document.getElementById('status');
+    
+    const size = 13; // 13x13 board
+    const padding = 40;
+    const cellSize = (canvas.width - padding * 2) / (size - 1);
+    
+    let board = [];
+    let currentPlayer = 1; // 1 for Black, 2 for White
+
+    function initBoard() {
+        board = Array(size).fill().map(() => Array(size).fill(0));
+    }
+
+    function drawBoard() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // Draw Grid
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < size; i++) {
+            // Horizontal
+            ctx.beginPath();
+            ctx.moveTo(padding, padding + i * cellSize);
+            ctx.lineTo(canvas.width - padding, padding + i * cellSize);
+            ctx.stroke();
+            // Vertical
+            ctx.beginPath();
+            ctx.moveTo(padding + i * cellSize, padding);
+            ctx.lineTo(padding + i * cellSize, canvas.height - padding);
+            ctx.stroke();
+        }
+
+        // Draw Stones
+        for (let row = 0; row < size; row++) {
+            for (let col = 0; col < size; col++) {
+                if (board[row][col] !== 0) {
+                    ctx.beginPath();
+                    ctx.arc(padding + col * cellSize, padding + row * cellSize, cellSize/2.2, 0, Math.PI * 2);
+                    ctx.fillStyle = board[row][col] === 1 ? '#000' : '#fff';
+                    ctx.fill();
+                    ctx.strokeStyle = '#333';
+                    ctx.stroke();
+                }
+            }
+        }
+    }
+
+    function getLiberties(row, col, visited = new Set()) {
+        const key = `${row},${col}`;
+        if (visited.has(key)) return 0;
+        visited.add(key);
+
+        let liberties = 0;
+        const color = board[row][col];
+        const neighbors = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+        for (const [dr, dc] of neighbors) {
+            const nr = row + dr, nc = col + dc;
+            if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+                if (board[nr][nc] === 0) {
+                    liberties++;
+                } else if (board[nr][nc] === color) {
+                    liberties += getLiberties(nr, nc, visited);
+                }
+            }
+        }
+        return liberties;
+    }
+
+    function checkCaptures(opponentColor) {
+        for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+                if (board[r][c] === opponentColor) {
+                    if (getLiberties(r, c) === 0) {
+                        removeGroup(r, c, opponentColor);
+                    }
+                }
+            }
+        }
+    }
+
+    function removeGroup(r, c, color) {
+        if (r < 0 || r >= size || c < 0 || c >= size || board[r][c] !== color) return;
+        board[r][c] = 0;
+        const neighbors = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        for (const [dr, dc] of neighbors) removeGroup(r + dr, c + dc, color);
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        const col = Math.round((x - padding) / cellSize);
+        const row = Math.round((y - padding) / cellSize);
+
+        if (row >= 0 && row < size && col >= 0 && col < size && board[row][col] === 0) {
+            board[row][col] = currentPlayer;
+            
+            // Basic Capture Logic
+            checkCaptures(currentPlayer === 1 ? 2 : 1);
+            
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            statusDiv.innerText = currentPlayer === 1 ? "Black's Turn" : "White's Turn";
+            drawBoard();
+        }
+    });
+
+    function resetGame() {
+        initBoard();
+        currentPlayer = 1;
+        statusDiv.innerText = "Black's Turn";
+        drawBoard();
+    }
+
+    initBoard();
+    drawBoard();
+</script>
+</body>
+</html>
